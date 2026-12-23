@@ -1543,12 +1543,13 @@
             />
           </div>
           <div class="form-group">
-            <label for="serverUrlInput">URL konfiguračního serveru:</label>
+            <label for="serverUrlInput">Namespace sdílených playlistů (MantleDB):</label>
             <input
-              type="url"
+              type="text"
               id="serverUrlInput"
               name="serverUrl"
-              placeholder="https://example.com/config"
+              maxlength="256"
+              placeholder="např. moje-pisne-7f3a1b"
             />
           </div>
           <div class="form-buttons-row">
@@ -2899,7 +2900,77 @@
         URL.revokeObjectURL(url);
       }
 
-      // --- Shared playlists management ---
+      // --- Shared playlists management (MantleDB) ---
+      const MANTLE_API_BASE = "https://mantledb.sh/v2";
+      const MANTLE_PLAYLISTS_ENTRY = "playlists";
+      const MANTLE_NAMESPACE_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
+      function parseMantleNamespace(value) {
+        if (typeof value !== "string") return "";
+        const raw = value.trim();
+        if (!raw) return "";
+        if (MANTLE_NAMESPACE_PATTERN.test(raw)) return raw;
+        try {
+          const url = new URL(raw);
+          if (
+            url.hostname !== "mantledb.sh" &&
+            url.hostname !== "www.mantledb.sh"
+          ) {
+            return "";
+          }
+          const segments = url.pathname.split("/").filter(Boolean);
+          if (segments[0] !== "v2" || !segments[1]) return "";
+          const ns = decodeURIComponent(segments[1]);
+          return MANTLE_NAMESPACE_PATTERN.test(ns) ? ns : "";
+        } catch {
+          return "";
+        }
+      }
+
+      function getMantleNamespace() {
+        try {
+          const settings = JSON.parse(
+            localStorage.getItem("song_lab_settings") || "{}",
+          );
+          return parseMantleNamespace(settings.serverUrl);
+        } catch (e) {
+          return "";
+        }
+      }
+
+      function getMantlePlaylistsUrl(ns) {
+        return `${MANTLE_API_BASE}/${encodeURIComponent(ns)}/${MANTLE_PLAYLISTS_ENTRY}`;
+      }
+
+      async function readSharedPlaylists(ns) {
+        const res = await fetch(getMantlePlaylistsUrl(ns), {
+          cache: "no-store",
+        });
+        if (res.status === 404) return [];
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          throw new Error(
+            "MantleDB HTTP " + res.status + (text ? ": " + text : ""),
+          );
+        }
+        const data = await res.json();
+        return Array.isArray(data) ? data : [];
+      }
+
+      async function writeSharedPlaylists(ns, entries) {
+        const res = await fetch(getMantlePlaylistsUrl(ns), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entries),
+        });
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          throw new Error(
+            "MantleDB HTTP " + res.status + (text ? ": " + text : ""),
+          );
+        }
+      }
+
       function loadSharedPlaylists() {
         try {
           const raw = localStorage.getItem(SHARED_PLAYLISTS_KEY);
@@ -2936,16 +3007,12 @@
       async function sharePlaylist(playlistId) {
         if (!playlistId || !playlists[playlistId]) return;
 
-        const settings = JSON.parse(
-          localStorage.getItem("song_lab_settings") || "{}",
-        );
-        const baseUrl = settings.serverUrl && settings.serverUrl.trim();
+        const ns = getMantleNamespace();
         const playlistName = playlists[playlistId].name || "Playlist";
         const sharedBy = getUsernameFromSettings();
 
-        // Use baseUrl directly with query params: sheet=Playlist&action=share
-        if (!baseUrl) {
-          console.warn("Missing config for sharing: serverUrl");
+        if (!ns) {
+          console.warn("Missing config for sharing: namespace");
           try {
             const ariaLive = document.getElementById("ariaLive");
             if (ariaLive)
@@ -2953,10 +3020,6 @@
           } catch (e) {}
           return;
         }
-        const urlWithAction = appendQueryString(
-          baseUrl,
-          "sheet=Playlist&action=share",
-        );
 
         // Prepare payload in the same format as downloaded entries
         const songKeys = (playlists[playlistId].items || [])
@@ -2975,35 +3038,20 @@
           if (shareBtn) shareBtn.disabled = true;
 
           console.log(
-            "Sharing playlist to",
-            urlWithAction,
+            "Sharing playlist to MantleDB namespace",
+            ns,
             "with item:",
             payload,
           );
 
-          const res = await fetch(urlWithAction, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain" }, // keep text/plain as requested
-            body: JSON.stringify(payload),
-          });
+          const entries = await readSharedPlaylists(ns);
+          const updated = entries.filter(
+            (p) => p && p.playlistId !== payload.playlistId,
+          );
+          updated.push(payload);
+          await writeSharedPlaylists(ns, updated);
 
-          if (!res.ok) {
-            const text = await res.text().catch(() => "");
-            throw new Error(
-              "Share HTTP " + res.status + (text ? ": " + text : ""),
-            );
-          }
-
-          // Try to parse JSON response when possible, fallback to text
-          let resJson = null;
-          try {
-            resJson = await res.json();
-          } catch (e) {
-            // ignore parse error
-          }
-          const shareId =
-            (resJson && (resJson.shareId || resJson.playlistId)) ||
-            payload.playlistId;
+          const shareId = payload.playlistId;
 
           // Mark as shared locally on success
           sharedPlaylists[playlistId] = {
@@ -3034,18 +3082,14 @@
       async function unsharePlaylist(playlistId) {
         if (!playlistId || !sharedPlaylists[playlistId]) return;
 
-        const settings = JSON.parse(
-          localStorage.getItem("song_lab_settings") || "{}",
-        );
-        const baseUrl = settings.serverUrl && settings.serverUrl.trim();
+        const ns = getMantleNamespace();
         const playlistName = playlists[playlistId]
           ? playlists[playlistId].name || "Playlist"
           : "Playlist";
         const shareId = sharedPlaylists[playlistId].shareId || playlistName;
 
-        // Use baseUrl directly with query params: sheet=Playlist&action=unshare
-        if (!baseUrl) {
-          console.warn("Missing config for unsharing: serverUrl");
+        if (!ns) {
+          console.warn("Missing config for unsharing: namespace");
           try {
             const ariaLive = document.getElementById("ariaLive");
             if (ariaLive)
@@ -3054,29 +3098,16 @@
           } catch (e) {}
           return;
         }
-        const urlWithAction = appendQueryString(
-          baseUrl,
-          "sheet=Playlist&action=unshare",
-        );
-
-        const payload = { playlistId: shareId };
 
         const shareBtn = document.getElementById("sharePlaylistBtn");
         try {
           if (shareBtn) shareBtn.disabled = true;
 
-          const res = await fetch(urlWithAction, {
-            method: "POST",
-            headers: { "Content-Type": "text/plain" }, // keep text/plain as requested
-            body: JSON.stringify(payload),
-          });
-
-          if (!res.ok) {
-            const text = await res.text().catch(() => "");
-            throw new Error(
-              "Unshare HTTP " + res.status + (text ? ": " + text : ""),
-            );
-          }
+          const entries = await readSharedPlaylists(ns);
+          const updated = entries.filter(
+            (p) => p && p.playlistId !== shareId,
+          );
+          await writeSharedPlaylists(ns, updated);
 
           // Success: remove from shared playlists locally
           delete sharedPlaylists[playlistId];
@@ -3354,30 +3385,39 @@
         }
       }
 
-      // Fetch shared playlists directly using sheet=Playlist
+      // Fetch shared playlists from MantleDB namespace
       function fetchRemoteConfig() {
         try {
           const settings = JSON.parse(
             localStorage.getItem("song_lab_settings") || "{}",
           );
-          const baseUrl = settings.serverUrl && settings.serverUrl.trim();
+          const rawNamespace =
+            settings.serverUrl && typeof settings.serverUrl === "string"
+              ? settings.serverUrl.trim()
+              : "";
 
           remotePlaylists = [];
           remotePlaylistsLoaded = false;
           remotePlaylistsError = null;
 
-          if (!baseUrl) {
+          if (!rawNamespace) {
             remotePlaylistsLoaded = true;
             return;
           }
 
-          // Directly fetch shared playlists using sheet=Playlist
-          const playlistsUrl = appendQueryString(baseUrl, "sheet=Playlist");
+          const ns = parseMantleNamespace(rawNamespace);
+          if (!ns) {
+            remotePlaylistsError = "neplatný název namespace";
+            remotePlaylistsLoaded = true;
+            const dropdown = document.getElementById("playlistDropdown");
+            if (dropdown && dropdown.classList.contains("show")) {
+              showPlaylistDropdown();
+            }
+            return;
+          }
 
-          fetch(playlistsUrl, { cache: "no-store" })
-            .then(async (res) => {
-              if (!res.ok) throw new Error("Playlists HTTP " + res.status);
-              const arr = await res.json();
+          readSharedPlaylists(ns)
+            .then((arr) => {
               remotePlaylists = normalizeRemotePlaylists(arr);
               remotePlaylistsLoaded = true;
 
@@ -3405,23 +3445,13 @@
         }
       }
 
-      function appendQueryString(baseUrl, queryString) {
-        try {
-          const u = new URL(baseUrl);
-          const extra = new URLSearchParams(queryString);
-          extra.forEach((v, k) => u.searchParams.set(k, v));
-          return u.toString();
-        } catch (e) {
-          return baseUrl + (baseUrl.includes("?") ? "&" : "?") + queryString;
-        }
-      }
-
       function normalizeRemotePlaylists(arr) {
         if (!Array.isArray(arr)) return [];
         return arr
           .map((entry) => {
             const pid = entry && (entry.playlistId || entry.id || "");
-            let payload = entry && entry.value;
+            let payload =
+              entry && entry.value !== undefined ? entry.value : entry;
             if (payload && typeof payload === "string") {
               try {
                 payload = JSON.parse(payload);
@@ -3546,15 +3576,10 @@
         serverUrl: {
           validate: (v) => {
             if (typeof v !== "string") return false;
-            if (v.trim() === "") return true; // empty is valid (no URL)
-            try {
-              new URL(v);
-              return true;
-            } catch {
-              return false;
-            }
+            if (v.trim() === "") return true; // empty is valid (no namespace)
+            return parseMantleNamespace(v) !== "";
           },
-          errorMessage: "neplatná URL serveru",
+          errorMessage: "neplatný název namespace",
         },
       };
 
