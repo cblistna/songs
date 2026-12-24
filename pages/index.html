@@ -444,6 +444,61 @@
         font-weight: 600;
       }
 
+      .playlist-option-remote {
+        display: flex;
+        align-items: center;
+        padding: 0;
+        cursor: default;
+      }
+
+      .playlist-option-remote .playlist-option-label {
+        flex: 1 1 auto;
+        min-width: 0;
+        padding: 10px 8px 10px 16px;
+        cursor: pointer;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .playlist-delete-btn {
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        margin-right: 8px;
+        padding: 0;
+        border: none;
+        border-radius: 6px;
+        background: transparent;
+        color: #8aa08a;
+        cursor: pointer;
+        transition: all 0.15s ease;
+      }
+
+      .playlist-delete-btn:hover {
+        background: #fdecea;
+        color: #c0392b;
+      }
+
+      .playlist-delete-btn:focus-visible {
+        outline: 2px solid #ff9966;
+        outline-offset: 1px;
+      }
+
+      .playlist-delete-btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .playlist-delete-btn svg {
+        display: block;
+        width: 16px;
+        height: 16px;
+      }
+
       .playlist-select {
         width: 100%;
         padding: 10px 16px;
@@ -949,6 +1004,24 @@
       .form-group input:focus {
         border-color: #ff9966;
         box-shadow: 0 0 0 3px rgba(255, 153, 102, 0.1);
+      }
+
+      .manage-shared-link {
+        display: inline-block;
+        margin-top: 8px;
+        color: #2d5a2d;
+        font-size: 0.85rem;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .manage-shared-link:hover {
+        color: #ff9966;
+      }
+
+      .manage-shared-link[hidden] {
+        display: none;
       }
 
       .form-buttons {
@@ -1543,7 +1616,7 @@
             />
           </div>
           <div class="form-group">
-            <label for="serverUrlInput">Namespace sdílených playlistů (MantleDB):</label>
+            <label for="serverUrlInput">Identifikátor sdílení:</label>
             <input
               type="text"
               id="serverUrlInput"
@@ -1551,6 +1624,16 @@
               maxlength="256"
               placeholder="např. moje-pisne-7f3a1b"
             />
+            <a
+              id="manageSharedPlaylistsLink"
+              class="manage-shared-link"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+            >
+              Spravovat sdílené playlisty
+            </a>
           </div>
           <div class="form-buttons-row">
             <div class="config-share-buttons">
@@ -2313,13 +2396,38 @@
           remotePlaylists.forEach((rp) => {
             const label = rp.playlistId || rp.name || "Sdílený playlist";
             const opt = document.createElement("div");
-            opt.className = "playlist-option";
-            opt.textContent = label;
-            opt.title = label;
-            opt.addEventListener("click", () => {
+            opt.className = "playlist-option playlist-option-remote";
+
+            const labelEl = document.createElement("span");
+            labelEl.className = "playlist-option-label";
+            labelEl.textContent = label;
+            labelEl.title = label;
+            labelEl.addEventListener("click", () => {
               hidePlaylistDropdown();
               importRemotePlaylist(rp);
             });
+            opt.appendChild(labelEl);
+
+            const deleteBtn = document.createElement("button");
+            deleteBtn.type = "button";
+            deleteBtn.className = "playlist-delete-btn";
+            deleteBtn.title = "Smazat sdílený playlist";
+            deleteBtn.setAttribute(
+              "aria-label",
+              `Smazat sdílený playlist ${label}`,
+            );
+            deleteBtn.innerHTML = `
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m5 5v6m4-6v6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            `;
+            deleteBtn.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              deleteRemotePlaylist(rp.playlistId, label);
+            });
+            opt.appendChild(deleteBtn);
+
             dropdown.appendChild(opt);
           });
         } else if (remotePlaylistsLoaded && remotePlaylistsError) {
@@ -2942,6 +3050,22 @@
         return `${MANTLE_API_BASE}/${encodeURIComponent(ns)}/${MANTLE_PLAYLISTS_ENTRY}`;
       }
 
+      function updateManagePlaylistsLink() {
+        const link = document.getElementById("manageSharedPlaylistsLink");
+        const input = document.getElementById("serverUrlInput");
+        if (!link || !input) return;
+
+        const ns = parseMantleNamespace(input.value);
+        if (!ns) {
+          link.hidden = true;
+          link.removeAttribute("href");
+          return;
+        }
+
+        link.href = getMantlePlaylistsUrl(ns);
+        link.hidden = false;
+      }
+
       async function readSharedPlaylists(ns) {
         const res = await fetch(getMantlePlaylistsUrl(ns), {
           cache: "no-store",
@@ -3380,6 +3504,7 @@
             usernameDisplay.textContent = settings.username;
             usernameDisplay.style.display = "block";
           }
+          updateManagePlaylistsLink();
         } catch (e) {
           console.error("Failed to load settings", e);
         }
@@ -3407,7 +3532,7 @@
 
           const ns = parseMantleNamespace(rawNamespace);
           if (!ns) {
-            remotePlaylistsError = "neplatný název namespace";
+            remotePlaylistsError = "neplatný identifikátor sdílení";
             remotePlaylistsLoaded = true;
             const dropdown = document.getElementById("playlistDropdown");
             if (dropdown && dropdown.classList.contains("show")) {
@@ -3445,21 +3570,37 @@
         }
       }
 
+      function getRemotePlaylistPayload(entry) {
+        let payload =
+          entry && entry.value !== undefined ? entry.value : entry;
+        if (payload && typeof payload === "string") {
+          try {
+            payload = JSON.parse(payload);
+          } catch (_) {
+            payload = {};
+          }
+        }
+        return payload && typeof payload === "object" ? payload : {};
+      }
+
+      function getRemotePlaylistId(entry) {
+        if (!entry) return "";
+        const payload = getRemotePlaylistPayload(entry);
+        return (
+          entry.playlistId ||
+          entry.id ||
+          payload.playlistId ||
+          payload.name ||
+          ""
+        );
+      }
+
       function normalizeRemotePlaylists(arr) {
         if (!Array.isArray(arr)) return [];
         return arr
           .map((entry) => {
-            const pid = entry && (entry.playlistId || entry.id || "");
-            let payload =
-              entry && entry.value !== undefined ? entry.value : entry;
-            if (payload && typeof payload === "string") {
-              try {
-                payload = JSON.parse(payload);
-              } catch (_) {
-                payload = {};
-              }
-            }
-            if (!payload || typeof payload !== "object") payload = {};
+            const pid = getRemotePlaylistId(entry);
+            const payload = getRemotePlaylistPayload(entry);
             const songs = Array.isArray(payload.songs) ? payload.songs : [];
             const items = songs.map((songKey) => {
               const data = songsData[songKey];
@@ -3468,13 +3609,70 @@
               return { title, firstLine, songKey };
             });
             return {
-              playlistId: pid || payload.playlistId || payload.name || "",
+              playlistId: pid,
               name: payload.name || pid || "Sdílený playlist",
               sharedBy: payload.sharedBy || "",
               items,
             };
           })
           .filter((p) => p && (p.playlistId || p.name));
+      }
+
+      async function deleteRemotePlaylist(playlistId, label) {
+        if (!playlistId) return;
+        const displayLabel = label || playlistId;
+        const confirmed = await openConfirm(
+          `Smazat sdílený playlist "${displayLabel}"?`,
+        );
+        if (!confirmed) return;
+
+        const ns = getMantleNamespace();
+        if (!ns) {
+          announceMessage("Nelze smazat: chybí konfigurace serveru.");
+          return;
+        }
+
+        try {
+          const entries = await readSharedPlaylists(ns);
+          const updated = entries.filter(
+            (entry) => getRemotePlaylistId(entry) !== playlistId,
+          );
+          await writeSharedPlaylists(ns, updated);
+
+          // If this browser tracked the deleted entry as shared, clear it
+          let localChanged = false;
+          Object.keys(sharedPlaylists).forEach((localId) => {
+            const info = sharedPlaylists[localId];
+            if (info && info.shareId === playlistId) {
+              delete sharedPlaylists[localId];
+              localChanged = true;
+            }
+          });
+          if (localChanged) {
+            saveSharedPlaylists();
+            updateShareButton();
+          }
+
+          remotePlaylists = remotePlaylists.filter(
+            (rp) => rp.playlistId !== playlistId,
+          );
+          remotePlaylistsLoaded = true;
+          remotePlaylistsError = null;
+
+          const dropdown = document.getElementById("playlistDropdown");
+          if (dropdown && dropdown.classList.contains("show")) {
+            showPlaylistDropdown();
+          }
+
+          announceMessage(`Sdílený playlist "${displayLabel}" byl smazán`);
+          fetchRemoteConfig();
+        } catch (err) {
+          console.error("Failed to delete shared playlist", err);
+          announceMessage(
+            `Smazání sdíleného playlistu se nezdařilo: ${err && err.message ? err.message : err}`,
+          );
+          fetchRemoteConfig();
+        }
       }
 
       function importRemotePlaylist(rp) {
@@ -3579,7 +3777,7 @@
             if (v.trim() === "") return true; // empty is valid (no namespace)
             return parseMantleNamespace(v) !== "";
           },
-          errorMessage: "neplatný název namespace",
+          errorMessage: "neplatný identifikátor sdílení",
         },
       };
 
@@ -3795,6 +3993,7 @@
         if (overlay) {
           overlay.classList.add("show");
           overlay.setAttribute("aria-hidden", "false");
+          updateManagePlaylistsLink();
 
           // Focus first input
           const usernameInput = document.getElementById("usernameInput");
@@ -3826,6 +4025,11 @@
         const saveBtn = document.getElementById("saveSettingsBtn");
         const shareConfigBtn = document.getElementById("shareConfigBtn");
         const copyConfigBtn = document.getElementById("copyConfigBtn");
+        const serverUrlInput = document.getElementById("serverUrlInput");
+
+        if (serverUrlInput) {
+          serverUrlInput.addEventListener("input", updateManagePlaylistsLink);
+        }
 
         // Open settings modal
         if (settingsBtn) {
