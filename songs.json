@@ -20463,6 +20463,77 @@
     "outline": [],
     "tags": []
   },
+  "Po celý svoj život": {
+    "title": "Po celý svoj život",
+    "file": "Po cely svoj zivot.xml",
+    "sections": [
+      {
+        "id": "V1",
+        "slides": [
+          [
+            "Svätý, svätý, svätý",
+            "jeden Boh a Pán",
+            "Si nad všetkým a všetko prenikáš",
+            "Tvoja láska nemá hraníc",
+            "tvoja moc je nesmierna",
+            "veď kto sa tebe vyrovná?"
+          ]
+        ]
+      },
+      {
+        "id": "C",
+        "slides": [
+          [
+            "Po celý svoj život teba chváliť",
+            "len jeden pohľad tvojich očí uzdraví mi srdce",
+            "Veď je len jedno meno, čo život dá mi",
+            "Ježiš, Ježiš, všetko dám ti"
+          ]
+        ]
+      },
+      {
+        "id": "V2",
+        "slides": [
+          [
+            "Veď ty si vzduch, čo dýcham",
+            "každý môj dych je tvoj",
+            "na tvoju slávu chcem žiť",
+            "aj keď slabý som"
+          ],
+          [
+            "Veď ten, čo vo mne žije",
+            "a nikdy nevzdal boj",
+            "vo mne pôsobí, pôsobí",
+            "a ženie ma vpred"
+          ]
+        ]
+      },
+      {
+        "id": "B",
+        "slides": [
+          [
+            "Ježiš, Ježiš, všetko dám ti",
+            "Ježiš, Ježiš, všetko dám ti"
+          ]
+        ]
+      }
+    ],
+    "outline": [
+      "V1",
+      "V1",
+      "C",
+      "V1",
+      "C",
+      "C",
+      "V2",
+      "V2",
+      "C",
+      "C",
+      "B",
+      "B"
+    ],
+    "tags": []
+  },
   "Pod tvým oknem": {
     "title": "Pod tvým oknem",
     "file": "Pod tvym oknem.xml",
@@ -29774,6 +29845,91 @@
       }
     ],
     "outline": [],
+    "tags": []
+  },
+  "Vďaku Tebe vzdávam": {
+    "title": "Vďaku Tebe vzdávam",
+    "file": "Vdaku Tebe vzdavam.xml",
+    "sections": [
+      {
+        "id": "V1",
+        "slides": [
+          [
+            "Nebolo ciest, ktoré neutváral",
+            "Milosťou len, Haleluja",
+            "Aj keď si ju nezaslúžim, ju dávaš",
+            "Aj keď si ju neviem kúpiť, ju dávaš"
+          ]
+        ]
+      },
+      {
+        "id": "C",
+        "slides": [
+          [
+            "Kto som ja, že ty na mňa pamätáš.",
+            "Vďaku len Tebe vzdávam",
+            "Vďaku Tebe vzdávam"
+          ],
+          [
+            "Sprevádzaš, ma vždy v každý jeden čas.",
+            "Vďaku len Tebe vzdávam",
+            "Vďaku Tebe vzdávam"
+          ]
+        ]
+      },
+      {
+        "id": "V2",
+        "slides": [
+          [
+            "Svätý, svätý, len jeden je",
+            "za všetky tvoje diela, chvála Ti znie",
+            "Aj keď si ich nezaslúžim, Ty dávaš",
+            "Aj keď si ich neviem kúpiť, Ty dávaš"
+          ]
+        ]
+      },
+      {
+        "id": "B",
+        "slides": [
+          [
+            "Ooooo",
+            "Ruky ku tebe dvíham",
+            "Šancu mi dáš zas a zas, šancu dáš"
+          ],
+          [
+            "Ooooo",
+            "Dávam ti všetko, čo mám",
+            "Šancu mi dáš zas a zas, šancu dáš"
+          ]
+        ]
+      },
+      {
+        "id": "C2",
+        "slides": [
+          [
+            "Život mám, preto hlásam teba Kráľ",
+            "Vďaku len tebe vzdávam",
+            "Vďaku tebe vzdávam"
+          ],
+          [
+            "Aj keď ma bláznom, tento svet volá",
+            "Vďaku len tebe vzdávam",
+            "Vďaku tebe vzdávam"
+          ]
+        ]
+      }
+    ],
+    "outline": [
+      "V1",
+      "C",
+      "V2",
+      "C",
+      "C",
+      "B",
+      "B",
+      "C",
+      "C2"
+    ],
     "tags": []
   },
   "Vděčnost": {
